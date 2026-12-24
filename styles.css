@@ -5,15 +5,15 @@
     --red: light-dark(#de2d2d, #e04f3c);
     --red-dark: light-dark(#920c0c, #b31010);
     /*Body colors*/
-    --body: light-dark(#f5f6ef, #0f0000);
-    --muted: light-dark(#e3e3e3, #1b1818);
+    --body: light-dark(#f5f6ef, #000000);
+    --muted: light-dark(#e3e3e3, #1b1b1b);
     --muted-hover: light-dark(#cecccc, #272525);
     --line: light-dark(#252222, #ccc6c6);
     /*Button, accent colors*/
     --accent: light-dark(#5a9fa2, #4a8ca3);
     --accent-dark: #2f6e71;
     --orange: light-dark(#d88832, #e9a45b);
-    --background-glow: light-dark(rgba(48, 45, 45, 0.12), rgba(48, 45, 45, 0.7));
+    --background-glow: light-dark(rgba(47, 47, 47, 0.12), rgba(50, 50, 50, 0.7));
     --signature-paper: #fffdf5;
 
     --gray: #888888;

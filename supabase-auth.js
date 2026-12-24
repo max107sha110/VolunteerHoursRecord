@@ -10,21 +10,10 @@
   const resetPasswordButton = document.querySelector("#reset-password-button");
   const supabaseModeButton = document.querySelector("#supabase-mode-button");
   const supabaseModeStatus = document.querySelector("#supabase-mode-status");
-  const accountActions = document.querySelector("#account-actions");
   const accountEmail = document.querySelector("#account-email");
   const signOutButton = document.querySelector("#sign-out-button");
   const supabaseModeStorageKey = "volunteer-hours-supabase-mode";
   const isFormPage = Boolean(document.querySelector("#hours-form"));
-  const themeToggle = document.querySelector("#theme-toggle");
-
-  if (themeToggle) {
-    themeToggle.addEventListener("click", () => {
-      const root = document.documentElement;
-      const currentTheme = root.dataset.theme ||
-        (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      root.dataset.theme = currentTheme === "dark" ? "light" : "dark";
-    });
-  }
 
   // Track authentication mode and password recovery state.
   let authMode = "sign-in";
