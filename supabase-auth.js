@@ -99,6 +99,16 @@
     supabaseModeButton.textContent = testMode ? "Exit test mode" : "Test mode (skip login)";
   }
   const supabaseConfig = window.SUPABASE_CONFIG;
+  window.AppAuth = {
+    isTestMode: () => testMode,
+    getAccessToken: async () => {
+      if (!supabaseClient) throw new Error("Supabase authentication is not available.");
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
+      if (!data.session) throw new Error("Your sign-in has expired. Sign in again to access saved records.");
+      return data.session.access_token;
+    }
+  };
   if (testMode) {
     showWorkspace(null);
   } else if (!window.supabase) {

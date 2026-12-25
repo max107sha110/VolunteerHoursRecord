@@ -1,0 +1,19 @@
+{
+  "name": "volunteer-hours-record-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azure Functions API for Azure SQL-backed volunteer service records.",
+  "main": "src/functions/*.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "func start",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.7.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "mssql": "^11.0.1"
+  }
+}

@@ -70,7 +70,7 @@
                 </div>
                 <div class="field field-wide">
                 <label for="service-notes">Impact notes</label>
-                <textarea id="service-notes" name="serviceNotes" placeholder="Summarize the support provided, outcomes, or key responsibilities."></textarea>
+                <textarea id="service-notes" name="serviceNotes" maxlength="4000" placeholder="Summarize the support provided, outcomes, or key responsibilities."></textarea>
                 </div>
                 <div class="field field-wide">
                 <span class="field-label">Representative signature <span class="required" aria-hidden="true">*</span></span>
@@ -85,7 +85,7 @@
             </div>
 
             <div class="form-footer">
-                <p class="privacy-note">Saved records stay in this browser and are not sent to a server. Download the Excel history to keep a backup.</p>
+                <p class="privacy-note">Saved records are stored in the records database and are available to your signed-in account. Download the Excel history to keep a backup.</p>
                 <button class="primary-button" type="submit">
                 Create service record
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -163,6 +163,7 @@
         <p class="sr-only" id="form-status" role="status"></p>
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="supabase-config.js"></script>
+        <script src="server-config.js"></script>
         <script src="supabase-auth.js"></script>
         <script src="signature-export.js"></script>
         <script src="form-save.js"></script>

@@ -15,8 +15,6 @@
       serviceNotes: document.querySelector("#record-notes")
     };
 
-
-
     const formatHours = (value) => {
       const hours = Number(value);
       if (!Number.isFinite(hours)) return "0 hours";
@@ -25,8 +23,8 @@
     };
 
     const safeText = (value) => value == null ? "—" : value.toString().trim() || "—";
-    // storage key is a placeholder; replace if needed
     const storageKey = "volunteer-service-records-v1";
+    const recordsApiBaseUrl = (window.SERVER_CONFIG && window.SERVER_CONFIG.recordsApiBaseUrl) || "/api";
     const historyPanel = document.querySelector("#history-panel");
     const historyRows = document.querySelector("#history-rows");
     let savedRecords = [];
@@ -48,6 +46,45 @@
       );
       if (!validRecords) throw new Error("Saved volunteer records are incomplete.");
       return records;
+    }
+
+    async function requestRecords(path = "", options = {}) {
+      if (!window.AppAuth || typeof window.AppAuth.getAccessToken !== "function") {
+        throw new Error("The records API authentication is unavailable. Reload the page and sign in again.");
+      }
+      const token = await window.AppAuth.getAccessToken();
+      const response = await fetch(`${recordsApiBaseUrl.replace(/\/$/, "")}/records${path}`, {
+        ...options,
+        headers: {
+          ...(options.headers || {}),
+          authorization: `Bearer ${token}`
+        }
+      });
+      if (!response.ok) {
+        let message = `The records API returned status ${response.status}.`;
+        try {
+          const body = await response.json();
+          if (body && typeof body.error === "string") message = body.error;
+        } catch {
+          // Keep the status-based message when the API response is not JSON.
+        }
+        throw new Error(message);
+      }
+      if (response.status === 204) return null;
+      return response.json();
+    }
+
+    async function loadSavedRecords() {
+      if (window.AppAuth && window.AppAuth.isTestMode()) {
+        savedRecords = readSavedRecords();
+        return savedRecords;
+      }
+      const response = await requestRecords();
+      if (!response || !Array.isArray(response.records)) {
+        throw new Error("The records API returned an invalid history.");
+      }
+      savedRecords = response.records;
+      return savedRecords;
     }
 
     function volunteerKey(name) {
@@ -122,23 +159,32 @@
           "aria-label",
           `Delete ${record.eventName} from ${displayDate(record.eventDate)}`
         );
-        deleteButton.addEventListener("click", () => {
+        deleteButton.addEventListener("click", async () => {
           if (!window.confirm(`Delete "${record.eventName}" from ${displayDate(record.eventDate)}? This cannot be undone.`)) {
             return;
           }
+          deleteButton.disabled = true;
           const recordIndex = savedRecords.indexOf(record);
           if (recordIndex === -1) {
             formStatus.textContent = "Could not delete this event because it is no longer in the saved history.";
+            deleteButton.disabled = false;
             return;
           }
-          const updatedRecords = savedRecords.filter((_, index) => index !== recordIndex);
           try {
-            localStorage.setItem(storageKey, JSON.stringify(updatedRecords));
+            if (window.AppAuth && window.AppAuth.isTestMode()) {
+              const updatedRecords = savedRecords.filter((_, index) => index !== recordIndex);
+              localStorage.setItem(storageKey, JSON.stringify(updatedRecords));
+              savedRecords = updatedRecords;
+            } else {
+              if (!record.id) throw new Error("This event has no database ID and cannot be deleted.");
+              await requestRecords(`/${encodeURIComponent(record.id)}`, { method: "DELETE" });
+              savedRecords = savedRecords.filter((savedRecord) => savedRecord.id !== record.id);
+            }
           } catch (error) {
             formStatus.textContent = `Could not delete this event: ${error.message}`;
+            deleteButton.disabled = false;
             return;
           }
-          savedRecords = updatedRecords;
           showHistory(name, savedRecords);
           formStatus.textContent = `Deleted "${record.eventName}" from ${displayDate(record.eventDate)}.`;
         });
@@ -166,18 +212,12 @@
       historyPanel.hidden = false;
     }
 
-    try {
-      savedRecords = readSavedRecords();
-    } catch (error) {
-      formStatus.textContent = "Saved volunteer records could not be loaded from this browser. You can still create and download a record.";
-    }
-
     document.querySelector("#volunteer-name").addEventListener("input", () => {
       historyPanel.hidden = true;
       visibleHistoryRecords = [];
     });
 
-    document.querySelector("#view-history-button").addEventListener("click", () => {
+    document.querySelector("#view-history-button").addEventListener("click", async () => {
       const name = document.querySelector("#volunteer-name").value.trim();
       if (!name) {
         formStatus.textContent = "Enter a volunteer name to view their saved service history.";
@@ -185,17 +225,17 @@
         return;
       }
       try {
-        savedRecords = readSavedRecords();
+        await loadSavedRecords();
         showHistory(name, savedRecords);
         formStatus.textContent = visibleHistoryRecords.length
           ? `Showing ${visibleHistoryRecords.length} saved event${visibleHistoryRecords.length === 1 ? "" : "s"} for ${name}.`
           : `No events from ${displayDate(getHistoryDateRange().start)} through today for ${name}.`;
       } catch (error) {
-        formStatus.textContent = "Saved volunteer records could not be read. Create a record to start a new history.";
+        formStatus.textContent = `Could not load saved service history: ${error.message}`;
       }
     });
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!form.reportValidity()) return;
       if (!window.Signature.hasSignature()) {
@@ -249,14 +289,44 @@
         submittedAt: new Date().toISOString()
       };
 
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
       let savedSuccessfully = true;
-      try {
-        const updatedRecords = [...readSavedRecords(), newRecord];
-        localStorage.setItem(storageKey, JSON.stringify(updatedRecords));
-        savedRecords = updatedRecords;
-      } catch (error) {
-        savedRecords = [...savedRecords, newRecord];
-        savedSuccessfully = false;
+      let saveError;
+      let historyRefreshError;
+      if (window.AppAuth && window.AppAuth.isTestMode()) {
+        try {
+          const updatedRecords = [...readSavedRecords(), newRecord];
+          localStorage.setItem(storageKey, JSON.stringify(updatedRecords));
+          savedRecords = updatedRecords;
+        } catch (error) {
+          savedRecords = [...savedRecords, newRecord];
+          savedSuccessfully = false;
+          saveError = error;
+        }
+      } else {
+        let savedRecord;
+        try {
+          const response = await requestRecords("", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(newRecord)
+          });
+          if (!response || !response.record) throw new Error("The records API did not confirm the saved record.");
+          savedRecord = response.record;
+        } catch (error) {
+          savedRecords = [...savedRecords, newRecord];
+          savedSuccessfully = false;
+          saveError = error;
+        }
+        if (savedRecord) {
+          try {
+            savedRecords = await loadSavedRecords();
+          } catch (error) {
+            savedRecords = [savedRecord, ...savedRecords.filter((record) => record.id !== savedRecord.id)];
+            historyRefreshError = error;
+          }
+        }
       }
       showHistory(newRecord.volunteerName, savedRecords);
 
@@ -264,12 +334,17 @@
       const historyRange = getHistoryDateRange();
 
       if (!savedSuccessfully) {
-        formStatus.textContent = "Record created, but it could not be saved in this browser. Download the history now before leaving this page.";
+        formStatus.textContent = `Record created, but saving could not be confirmed: ${saveError.message} Check history before trying again.`;
       } else if (newRecord.eventDate < historyRange.start || newRecord.eventDate > historyRange.end) {
-        formStatus.textContent = "Service record saved, but its date is outside the one-year history window.";
+        formStatus.textContent = historyRefreshError
+          ? `Service record saved, but history could not be refreshed: ${historyRefreshError.message}`
+          : "Service record saved, but its date is outside the one-year history window.";
+      } else if (historyRefreshError) {
+        formStatus.textContent = `Service record saved, but history could not be refreshed: ${historyRefreshError.message}`;
       } else {
         formStatus.textContent = `Service record saved. ${visibleHistoryRecords.length} event${visibleHistoryRecords.length === 1 ? "" : "s"} are on file for ${newRecord.volunteerName}.`;
       }
+      submitButton.disabled = false;
       result.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
