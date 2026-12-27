@@ -1,7 +1,7 @@
 # Volunteer Hours Record
 
-### Purpose
-To simplify the volunteer hours process, this record serves as a web app to track the volunteer hours of volunteers with a one-year maximum (default; can be changed) history. The app is meant for representatives (admin level) to use, not the volunteer.
+## Purpose
+To simplify the volunteer hours process, this record serves as a web app to track the volunteer hours of volunteers with a one-year maximum (default; can be changed) history.
 
 ## Project layout
 - `src/` contains the static web app, browser scripts, styles, configuration, and assets.
